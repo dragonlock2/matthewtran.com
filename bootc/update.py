@@ -148,13 +148,30 @@ def generate_bootc_base(cf):
         "systemctl enable seatd", # for gui
     ]))
 
+    # flatpak packages (too large to embed)
+    Path("bootc/build/tv.preinstall").write_text("\n".join([
+        f"[Flatpak Preinstall {pkg}]\nBranch=stable"
+        for pkg in [
+            "com.brave.Browser",
+            "org.mozilla.firefox",
+            "com.valvesoftware.SteamLink",
+        ]
+    ]))
+    cf.extend([
+        "ADD https://dl.flathub.org/repo/flathub.flatpakrepo /usr/share/flatpak/remotes.d",
+        "COPY build/tv.preinstall /usr/share/flatpak/preinstall.d/",
+    ])
+    # TODO service to autoupdate
+        # flatpak preinstall --noninteractive
+        # flatpak update -y --noninteractive
+
     # set hostname (no writing to /etc/hostname in podman and no hostnamectl D:)
     Path("bootc/build/tmp/hostname.conf").write_text("\n".join([
         f"f+ /etc/hostname 0644 root root - {cfg["core"]["hostname"]}",
     ]))
 
     # mount /boot (fixing from CoreOS)
-    Path("bootc/build/boot.mount").write_text("\n".join([
+    Path("bootc/build/serv/boot.mount").write_text("\n".join([
         "[Unit]",
         "Description=bootc mount for /boot",
         "Before=local-fs.target",
@@ -165,7 +182,6 @@ def generate_bootc_base(cf):
         "Where=/boot",
         "Options=ro,nodev,nosuid",
     ]))
-    cf.append("COPY build/boot.mount /etc/systemd/system")
 
 def generate_bootc_users(cf):
     # create users
@@ -185,10 +201,13 @@ def generate_bootc_users(cf):
         f"rm -rf /var/home/{user}", # tmpfiles.d will create
     ]) for user in UIDS]))
 
-    # grant sudo
+    # grant privileges
     cf.append("RUN " + " && ".join([
         f"usermod -aG wheel,{",".join(UIDS.keys())} core",
         "echo \"%wheel ALL=(ALL) NOPASSWD: ALL\" > /etc/sudoers.d/core-sudo-group",
+        "grep -E \"^(audio|video):\" /usr/lib/group >> /etc/group",
+        "usermod -aG audio,seat,video tv",
+        f"echo tv:{cfg["core"]["tv_passwd"]} | chpasswd", # TODO secure against non-desktop logins
     ]))
 
     # silence linter
@@ -225,7 +244,7 @@ def generate_bootc_users(cf):
         f"d /var/lib/imagestore/{user} 0750 core {user} - -"
         for user in IMAGES
     ]))
-    Path(f"bootc/build/{IMAGE_PREFIX}-update.service").write_text("\n".join([
+    Path(f"bootc/build/serv/{IMAGE_PREFIX}-update.service").write_text("\n".join([
         "[Unit]",
         f"Description=Update {IMAGE_PREFIX}-* images",
         "Wants=network-online.target",
@@ -239,8 +258,6 @@ def generate_bootc_users(cf):
         "[Install]",
         "WantedBy=multi-user.target",
     ]))
-    cf.append(f"COPY build/{IMAGE_PREFIX}-update.service /usr/lib/systemd/system")
-    cf.append(f"RUN systemctl enable {IMAGE_PREFIX}-update.service")
 
 def generate_bootc_quadlets(cf):
     # create data directories
@@ -310,6 +327,8 @@ def generate_bootc():
     generate_bootc_quadlets(cf)
     generate_bootc_avahi(cf)
     cf.append(f"COPY build/tmp/ /usr/lib/tmpfiles.d/")
+    cf.append(f"COPY build/serv/ /usr/lib/systemd/system/")
+    cf.append(f"RUN systemctl enable {IMAGE_PREFIX}-update.service")
     cf.append("RUN bootc container lint --fatal-warnings")
     Path("bootc/Containerfile").write_text("\n".join(cf))
 
@@ -370,6 +389,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     cfg = yaml.safe_load(open("bootc/config.yaml"))
     Path("bootc/build/tmp").mkdir(parents=True, exist_ok=True)
+    Path("bootc/build/serv").mkdir(parents=True, exist_ok=True)
 
     with Registry() as reg:
         generate_bootc()

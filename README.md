@@ -1,6 +1,9 @@
 # matthewtran.com
 
-TODO tv user (passwd, sound, video)
+TODO tv user
+- test sound, video
+- preinstall flatpak
+- secure against other users
 TODO test all services
 
 TODO update.py w/ or w/o build cache
