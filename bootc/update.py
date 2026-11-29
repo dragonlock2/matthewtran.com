@@ -122,7 +122,7 @@ class Registry:
         subprocess.check_output(["podman", "stop", f"{IMAGE_PREFIX}-registry"])
 
 def generate_bootc_base(cf):
-    # base image
+    # base packages
     cf.extend([
         "FROM --platform=linux/amd64 quay.io/fedora/fedora-bootc:latest",
         "RUN dnf install -y " + " ".join([
@@ -134,16 +134,24 @@ def generate_bootc_base(cf):
             "zip",
             "avahi-tools", # mdns
             "gdisk", # mdadm
+            "alsa-utils", # gui
+            "flatpak",
+            "seatd",
+            "sway",
         ]) + " && dnf clean all",
-        "RUN rm -rf /run/dnf /var/log/* /var/cache/* /var/lib/dnf /var/lib/authselect/checksum",
-        "RUN systemctl mask bootc-fetch-apply-updates.timer", # disable bootc auto update
+        "RUN rm -rf /run/dnf /var/log/* /var/cache/* /var/lib/dnf /var/lib/authselect/checksum " +
+            "/run/selinux-policy /var/lib/AccountsService /var/lib/alsa /var/lib/flatpak /var/lib/geoclue",
     ])
+    cf.append("RUN " + " && ".join([
+        "systemctl mask bootc-fetch-apply-updates.timer", # disable bootc auto update
+        "echo \"net.ipv4.ip_unprivileged_port_start=80\" > /etc/sysctl.d/99-unprivileged-ports.conf", # allow port access
+        "systemctl enable seatd", # for gui
+    ]))
 
     # set hostname (no writing to /etc/hostname in podman and no hostnamectl D:)
-    Path("bootc/build/hostname.conf").write_text("\n".join([
+    Path("bootc/build/tmp/hostname.conf").write_text("\n".join([
         f"f+ /etc/hostname 0644 root root - {cfg["core"]["hostname"]}",
     ]))
-    cf.append("COPY build/hostname.conf /usr/lib/tmpfiles.d")
 
     # mount /boot (fixing from CoreOS)
     Path("bootc/build/boot.mount").write_text("\n".join([
@@ -162,11 +170,7 @@ def generate_bootc_base(cf):
 def generate_bootc_users(cf):
     # create users
     keys = "\n".join(cfg["core"]["ssh_keys"]).encode("utf-8")
-    Path("bootc/build/users.conf").write_text("\n".join([
-        f"u {user} {UIDS[user]} \"\" /var/home/{user} /bin/bash"
-        for user in UIDS
-    ]))
-    Path("bootc/build/home.conf").write_text("\n".join([
+    Path("bootc/build/tmp/home.conf").write_text("\n".join([
         l for user in UIDS for l in
         [
             # NOTE home directory stays if user removed
@@ -175,33 +179,31 @@ def generate_bootc_users(cf):
             f"f+~ /var/home/{user}/.ssh/authorized_keys 0644 {user} {user} - {base64.b64encode(keys).decode("utf-8")}",
         ]
     ]))
-    cf.append("COPY build/users.conf /usr/lib/sysusers.d")
-    cf.append("COPY build/home.conf /usr/lib/tmpfiles.d")
-    cf.extend([
-        l for user in UIDS for l in
-        [
-            f"RUN groupadd -g {UIDS[user]} {user}",
-            f"RUN useradd -u {UIDS[user]} -g {UIDS[user]} -m -d /var/home/{user} -s /bin/bash {user}",
-            f"RUN rm -rf /var/home/{user}", # tmpfiles.d will create
-        ]
-    ])
+    cf.append("RUN " + " && ".join([" && ".join([
+        f"groupadd -g {UIDS[user]} {user}",
+        f"useradd -u {UIDS[user]} -g {UIDS[user]} -m -d /var/home/{user} -s /bin/bash {user}",
+        f"rm -rf /var/home/{user}", # tmpfiles.d will create
+    ]) for user in UIDS]))
 
     # grant sudo
-    with Path("bootc/build/users.conf").open("a") as f:
-        f.write("\nm core wheel")
-    cf.append(f"RUN usermod -aG wheel,{",".join(UIDS.keys())} core")
-    cf.append("RUN echo \"%wheel ALL=(ALL) NOPASSWD: ALL\" > /etc/sudoers.d/core-sudo-group")
+    cf.append("RUN " + " && ".join([
+        f"usermod -aG wheel,{",".join(UIDS.keys())} core",
+        "echo \"%wheel ALL=(ALL) NOPASSWD: ALL\" > /etc/sudoers.d/core-sudo-group",
+    ]))
+
+    # silence linter
+    Path("bootc/build/users.conf").write_text("\n".join([
+        f"u {user} {UIDS[user]} \"\" /var/home/{user} /bin/bash"
+        for user in UIDS
+    ]))
+    cf.append("COPY build/users.conf /usr/lib/sysusers.d")
 
     # enable linger
-    Path("bootc/build/linger.conf").write_text("\n".join([
+    Path("bootc/build/tmp/linger.conf").write_text("\n".join([
         # NOTE no issues when file stays if user removed
         f"f+ /var/lib/systemd/linger/{user} 0644 root root - -"
         for user in UIDS
     ]))
-    cf.append("COPY build/linger.conf /usr/lib/tmpfiles.d")
-
-    # allow port access
-    cf.append("RUN echo \"net.ipv4.ip_unprivileged_port_start=80\" > /etc/sysctl.d/99-unprivileged-ports.conf")
 
     # image update support
     up = []
@@ -218,7 +220,7 @@ def generate_bootc_users(cf):
             f"ExecStart=/usr/bin/systemctl --machine={user}@.host --user restart --no-block {user}-pod " +
                 " ".join(f"{user}-{img}" for img in IMAGES[user]),
         ])
-    Path("bootc/build/imagestore.conf").write_text("\n".join([
+    Path("bootc/build/tmp/imagestore.conf").write_text("\n".join([
         # NOTE image store stays if user removed
         f"d /var/lib/imagestore/{user} 0750 core {user} - -"
         for user in IMAGES
@@ -237,7 +239,6 @@ def generate_bootc_users(cf):
         "[Install]",
         "WantedBy=multi-user.target",
     ]))
-    cf.append("COPY build/imagestore.conf /usr/lib/tmpfiles.d")
     cf.append(f"COPY build/{IMAGE_PREFIX}-update.service /usr/lib/systemd/system")
     cf.append(f"RUN systemctl enable {IMAGE_PREFIX}-update.service")
 
@@ -250,17 +251,15 @@ def generate_bootc_quadlets(cf):
             data_dir.append(f"d {cfg["core"]["data_dir"]}/{user}/{img} 0755 {user} {user} - -")
     for mnt in cfg["nas"]["mounts"].values():
         data_dir.append(f"d {mnt}/share 0770 nas nas - -")
-    Path("bootc/build/data_dir.conf").write_text("\n".join(data_dir)) # NOTE folders stay if user removed
-    cf.append("COPY build/data_dir.conf /usr/lib/tmpfiles.d")
+    Path("bootc/build/tmp/data_dir.conf").write_text("\n".join(data_dir)) # NOTE folders stay if user removed
 
     # create pods
     for user in IMAGES:
-        Path(f"bootc/build/{user}.pod").write_text("\n".join([
+        Path(f"bootc/build/quad/{UIDS[user]}").mkdir(parents=True, exist_ok=True)
+        Path(f"bootc/build/quad/{UIDS[user]}/{user}.pod").write_text("\n".join([
             "[Pod]",
             *[f"PublishPort={p}" for p in PORTS[user]],
         ]))
-        cf.append(f"RUN mkdir -p /etc/containers/systemd/users/{UIDS[user]}") # /usr/share applies to all users...
-        cf.append(f"COPY build/{user}.pod /etc/containers/systemd/users/{UIDS[user]}")
 
     # create containers
     for user in IMAGES:
@@ -271,7 +270,7 @@ def generate_bootc_quadlets(cf):
                     f"Volume={mnt_dir}/share:/mnt/{mnt}:Z"
                     for mnt, mnt_dir in cfg["nas"]["mounts"].items()
                 ])
-            Path(f"bootc/build/{user}-{img}.container").write_text("\n".join([
+            Path(f"bootc/build/quad/{UIDS[user]}/{user}-{img}.container").write_text("\n".join([
                 "[Container]",
                 f"ContainerName={img}",
                 f"Image={img}:latest",
@@ -281,12 +280,12 @@ def generate_bootc_quadlets(cf):
                 "[Install]",
                 "WantedBy=default.target",
             ]))
-            cf.append(f"COPY build/{user}-{img}.container /etc/containers/systemd/users/{UIDS[user]}")
+    cf.append("COPY build/quad/ /etc/containers/systemd/users/") # /usr/share applies to all users...
 
 def generate_bootc_avahi(cf):
     # time machine
     for mnt in cfg["nas"]["mounts"]:
-        Path(f"bootc/build/timemachine-{mnt}.conf").write_text("\n".join([
+        Path(f"bootc/build/nas-tm-{mnt}.service").write_text("\n".join([
             "<?xml version=\"1.0\" standalone='no'?>",
             "<!DOCTYPE service-group SYSTEM \"avahi-service.dtd\">",
             "<service-group>",
@@ -302,7 +301,7 @@ def generate_bootc_avahi(cf):
             "  </service>",
             "</service-group>",
         ]))
-        cf.append(f"COPY build/timemachine-{mnt}.conf /etc/avahi/services/nas-{mnt}.service")
+        cf.append(f"COPY build/nas-tm-{mnt}.service /etc/avahi/services")
 
 def generate_bootc():
     cf = []
@@ -310,6 +309,7 @@ def generate_bootc():
     generate_bootc_users(cf)
     generate_bootc_quadlets(cf)
     generate_bootc_avahi(cf)
+    cf.append(f"COPY build/tmp/ /usr/lib/tmpfiles.d/")
     cf.append("RUN bootc container lint --fatal-warnings")
     Path("bootc/Containerfile").write_text("\n".join(cf))
 
@@ -369,7 +369,7 @@ if __name__ == "__main__":
     parser.add_argument("--provision", action="store_true", help="Keeps registry up for provisioning")
     args = parser.parse_args()
     cfg = yaml.safe_load(open("bootc/config.yaml"))
-    Path("bootc/build").mkdir(exist_ok=True)
+    Path("bootc/build/tmp").mkdir(parents=True, exist_ok=True)
 
     with Registry() as reg:
         generate_bootc()
