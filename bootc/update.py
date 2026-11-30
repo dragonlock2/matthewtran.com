@@ -136,7 +136,6 @@ def generate_bootc_base(cf):
             "gdisk", # mdadm
             "alsa-utils", # gui
             "flatpak",
-            "seatd",
             "sway",
         ]) + " && dnf clean all",
         "RUN rm -rf /run/dnf /var/log/* /var/cache/* /var/lib/dnf /var/lib/authselect/checksum " +
@@ -145,7 +144,6 @@ def generate_bootc_base(cf):
     cf.append("RUN " + " && ".join([
         "systemctl mask bootc-fetch-apply-updates.timer", # disable bootc auto update
         "echo \"net.ipv4.ip_unprivileged_port_start=80\" > /etc/sysctl.d/99-unprivileged-ports.conf", # allow port access
-        "systemctl enable seatd", # for gui
     ]))
 
     # flatpak packages (too large to embed)
@@ -193,6 +191,14 @@ def generate_bootc_users(cf):
             f"d /var/home/{user} 0700 {user} {user} - -",
             f"d /var/home/{user}/.ssh 0755 {user} {user} - -",
             f"f+~ /var/home/{user}/.ssh/authorized_keys 0644 {user} {user} - {base64.b64encode(keys).decode("utf-8")}",
+            *([
+                # autolaunch gui, mod+shift+e to exit
+                f"f+~ /var/home/{user}/.bash_profile 0644 {user} {user} - {base64.b64encode("\n".join([
+                    "if [ \"$(tty)\" = \"/dev/pts/0\" ]; then",
+                    "    kmscon-launch-gui sway",
+                    "fi",
+                ]).encode("utf-8")).decode("utf-8")}"
+            ] if user == "tv" else [])
         ]
     ]))
     cf.append("RUN " + " && ".join([" && ".join([
@@ -205,8 +211,6 @@ def generate_bootc_users(cf):
     cf.append("RUN " + " && ".join([
         f"usermod -aG wheel,{",".join(UIDS.keys())} core",
         "echo \"%wheel ALL=(ALL) NOPASSWD: ALL\" > /etc/sudoers.d/core-sudo-group",
-        "grep -E \"^(audio|video):\" /usr/lib/group >> /etc/group",
-        "usermod -aG audio,seat,video tv",
         f"echo tv:{cfg["core"]["tv_passwd"]} | chpasswd", # TODO secure against non-desktop logins
     ]))
 

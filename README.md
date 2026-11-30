@@ -1,9 +1,10 @@
 # matthewtran.com
 
 TODO tv user
-- test sound, video
-- preinstall flatpak
 - secure against other users
+    - disable ssh password logins
+    - block `su`
+- preinstall flatpak
 TODO test all services
 
 TODO update.py w/ or w/o build cache
