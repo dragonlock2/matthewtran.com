@@ -389,10 +389,16 @@ def generate_apps():
         ]]))
 
 def update():
+    ping = lambda: subprocess.run(["ping", "-c", "1", f"{cfg["core"]["hostname"]}.local"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    stamp = lambda: subprocess.run(["ssh", f"core@{cfg["core"]["hostname"]}.local", f"test -f /var/lib/{IMAGE_PREFIX}-update.stamp"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     if args.provision:
-        # TODO can ping server until it shows up, then query stamp/systemd for done
-        print("Registry is up, press Ctrl-C to exit")
-        while True:
+        print("Waiting for server up...")
+        while not ping():
+            time.sleep(1.0)
+        print("Waiting for update done...")
+        while not stamp():
             time.sleep(1.0)
     else:
         # TODO impl

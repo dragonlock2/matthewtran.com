@@ -30,7 +30,7 @@ Services deployed on [matthewtran.com](https://matthewtran.com).
 1. Create `bootc/config.yaml` and run `bootc/bootstrap.py --insecure`. Boot a [CoreOS Live ISO](https://fedoraproject.org/coreos/download) on the server and run the install command.
     - For a fresh install, you may need to run `wipefs -a` and set `wipe=true` for each used disk.
     - After enough installs the TPM may need to be cleared.
-2. Run `bootc/update.py --provision`. Reboot the server and wait until services are up.
+2. Run `bootc/update.py --provision`. Reboot the server and wait.
 3. Run `bootc/router.py --provision <interface>` to configure the OpenWrt router. Then reboot the router and server.
     - For a reinstall, just run `bootc/router.py`. Then reboot the server.
     - Run `bootc/peer.py` for each WireGuard client.
