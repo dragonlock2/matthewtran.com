@@ -198,9 +198,6 @@ def switch_bootc():
         ]),
     }]}
 
-def run(cmds, user="core"):
-    subprocess.run(["ssh", f"{user}@{cfg["core"]["hostname"]}.local", ";".join(cmds)], check=True)
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--iso", type=str, help="path to CoreOS Live DVD ISO")
@@ -214,6 +211,7 @@ if __name__ == "__main__":
     Registry.generate_keys(cfg)
 
     if args.certs:
+        run = lambda cmds, user="core": subprocess.run(["ssh", f"{user}@{cfg["core"]["hostname"]}.local", ";".join(cmds)], check=True)
         subprocess.run(["scp", "bootc/certs/auth.json", "bootc/certs/domain.crt", f"core@{cfg["core"]["hostname"]}.local:~/"], check=True)
         run([
             "sudo install -m 600 ~/auth.json /etc/ostree/auth.json",

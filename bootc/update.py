@@ -90,8 +90,6 @@ class Registry:
             }, indent=4))
 
     def build(self, user, image):
-        # TODO default => repull base images, clear build cache
-        # TODO --fast/--apps => build with cache
         if user is None:
             tag = f"{IMAGE_PREFIX}-{image}"
             subprocess.run(["podman", "build", "--tag", tag, f"{image}"], check=True)
@@ -116,6 +114,8 @@ class Registry:
             "-e", "REGISTRY_AUTH_HTPASSWD_PATH=/certs/htpasswd",
             "--name", f"{IMAGE_PREFIX}-registry", "registry",
         ])
+        if not args.fast and not args.apps:
+            subprocess.run(["podman", "image", "prune", "-af"], check=True)
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):

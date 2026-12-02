@@ -1,6 +1,5 @@
 # matthewtran.com
 
-TODO update.py w/ or w/o build cache
 TODO add cpu usage monitor
 TODO limit compromise access
     limit permissions => drop caps in container
