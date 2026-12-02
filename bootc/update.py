@@ -146,23 +146,6 @@ def generate_bootc_base(cf):
         "echo \"net.ipv4.ip_unprivileged_port_start=80\" > /etc/sysctl.d/99-unprivileged-ports.conf", # allow port access
     ]))
 
-    # flatpak packages (too large to embed)
-    Path("bootc/build/tv.preinstall").write_text("\n".join([
-        f"[Flatpak Preinstall {pkg}]\nBranch=stable"
-        for pkg in [
-            "com.brave.Browser",
-            "org.mozilla.firefox",
-            "com.valvesoftware.SteamLink",
-        ]
-    ]))
-    cf.extend([
-        "ADD https://dl.flathub.org/repo/flathub.flatpakrepo /usr/share/flatpak/remotes.d",
-        "COPY build/tv.preinstall /usr/share/flatpak/preinstall.d/",
-    ])
-    # TODO service to autoupdate
-        # flatpak preinstall --noninteractive
-        # flatpak update -y --noninteractive
-
     # set hostname (no writing to /etc/hostname in podman and no hostnamectl D:)
     Path("bootc/build/tmp/hostname.conf").write_text("\n".join([
         f"f+ /etc/hostname 0644 root root - {cfg["core"]["hostname"]}",
@@ -307,7 +290,7 @@ def generate_bootc_quadlets(cf):
             ]))
     cf.append("COPY build/quad/ /etc/containers/systemd/users/") # /usr/share applies to all users...
 
-def generate_bootc_avahi(cf):
+def generate_bootc_misc(cf):
     # time machine
     for mnt in cfg["nas"]["mounts"]:
         Path(f"bootc/build/nas-tm-{mnt}.service").write_text("\n".join([
@@ -328,15 +311,42 @@ def generate_bootc_avahi(cf):
         ]))
         cf.append(f"COPY build/nas-tm-{mnt}.service /etc/avahi/services")
 
+    # tv flatpak packages
+    Path("bootc/build/serv/tv-update.service").write_text("\n".join([
+        "[Unit]",
+        "Description=Update tv flatpak packages",
+        "Wants=network-online.target",
+        "After=network-online.target",
+        "[Service]",
+        "User=tv",
+        "Type=oneshot",
+        "ExecStart=/usr/bin/flatpak remote-add -u --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo",
+        "ExecStart=/usr/bin/flatpak install -u --or-update -y --noninteractive " + " ".join([
+            "com.brave.Browser",
+            "org.mozilla.firefox",
+            "com.valvesoftware.SteamLink",
+        ]),
+    ]))
+    Path("bootc/build/serv/tv-update.timer").write_text("\n".join([
+        "[Unit]",
+        "Description=Update tv flatpak packages timer",
+        "[Timer]",
+        "OnBootSec=0",
+        "OnUnitActiveSec=24h",
+        "RandomizedDelaySec=15m",
+        "[Install]",
+        "WantedBy=timers.target",
+    ]))
+
 def generate_bootc():
     cf = []
     generate_bootc_base(cf)
     generate_bootc_users(cf)
     generate_bootc_quadlets(cf)
-    generate_bootc_avahi(cf)
+    generate_bootc_misc(cf)
     cf.append(f"COPY build/tmp/ /usr/lib/tmpfiles.d/")
     cf.append(f"COPY build/serv/ /usr/lib/systemd/system/")
-    cf.append(f"RUN systemctl enable {IMAGE_PREFIX}-update.service")
+    cf.append(f"RUN systemctl enable {IMAGE_PREFIX}-update.service tv-update.timer")
     cf.append("RUN bootc container lint --fatal-warnings")
     Path("bootc/Containerfile").write_text("\n".join(cf))
 
