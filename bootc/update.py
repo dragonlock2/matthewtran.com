@@ -207,11 +207,14 @@ def generate_bootc_users(cf):
         f"rm -rf /var/home/{user}", # tmpfiles.d will create
     ]) for user in UIDS]))
 
-    # grant privileges
+    # user-specific modifications
     cf.append("RUN " + " && ".join([
-        f"usermod -aG wheel,{",".join(UIDS.keys())} core",
+        f"usermod -aG wheel,{",".join(UIDS.keys() - {"tv"})} core", # core gets sudo and folder access
         "echo \"%wheel ALL=(ALL) NOPASSWD: ALL\" > /etc/sudoers.d/core-sudo-group",
-        f"echo tv:{cfg["core"]["tv_passwd"]} | chpasswd", # TODO secure against non-desktop logins
+        f"echo tv:{cfg["core"]["tv_passwd"]} | chpasswd", # tv gets password
+        "echo \"-:tv:ALL EXCEPT pts/0\" >> /etc/security/access.conf",
+        "authselect enable-feature with-pamaccess",
+        "rm /var/lib/authselect/checksum",
     ]))
 
     # silence linter

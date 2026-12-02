@@ -2,24 +2,23 @@
 
 TODO tv user
 - secure against other users
-    - disable ssh password logins
-    - block `su`
+    - can non-root user race to get pts/0?
 - preinstall flatpak
-TODO test all services
 
-TODO update.py w/ or w/o build cache
+TODO update backup.py => probs shutdown services during
 TODO update bootstrap.py with --certs in case certs is deleted
-TODO update backup.py
-
-TODO test fresh install and reinstall and reboots
-TODO reload minecraft backup
-TODO subscribe to all security email lists...
+TODO update.py w/ or w/o build cache
 TODO add cpu usage monitor
 TODO limit compromise access
     limit permissions => drop caps in container
     limit storage, ram, cpu, network usage => per user if possible
         limit process ids, inodes
     limit network branching => hard to do
+TODO subscribe to all security email lists...
+
+TODO test all services
+TODO test fresh install and reinstall and reboots
+TODO reload minecraft backup
 
 
 
