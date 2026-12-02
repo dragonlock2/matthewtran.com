@@ -18,7 +18,7 @@ def run(cmds, user="core"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--restore", action="store_true", help="Restore <file> instead of saving to it")
+    parser.add_argument("--restore", action="store_true", help="restore <file> instead of saving to it")
     parser.add_argument("file", type=str)
     args = parser.parse_args()
     cfg = yaml.safe_load(open("bootc/config.yaml"))

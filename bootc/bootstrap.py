@@ -198,16 +198,30 @@ def switch_bootc():
         ]),
     }]}
 
+def run(cmds, user="core"):
+    subprocess.run(["ssh", f"{user}@{cfg["core"]["hostname"]}.local", ";".join(cmds)], check=True)
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--iso", type=str, help="Path to CoreOS Live DVD ISO")
-    parser.add_argument("--insecure", action="store_true", help="Serve Ignition over HTTP")
+    parser.add_argument("--iso", type=str, help="path to CoreOS Live DVD ISO")
+    parser.add_argument("--insecure", action="store_true", help="serve Ignition over HTTP")
+    parser.add_argument("--certs", action="store_true", help="install new certs")
     args = parser.parse_args()
-    if not args.insecure and args.iso is None:
+    if not args.insecure and not args.certs and args.iso is None:
         parser.error("the following arguments are required: --iso")
     cfg = yaml.safe_load(open("bootc/config.yaml"))
     Path("bootc/build").mkdir(exist_ok=True)
     Registry.generate_keys(cfg)
+
+    if args.certs:
+        subprocess.run(["scp", "bootc/certs/auth.json", "bootc/certs/domain.crt", f"core@{cfg["core"]["hostname"]}.local:~/"], check=True)
+        run([
+            "sudo install -m 600 ~/auth.json /etc/ostree/auth.json",
+            "install -m 600 ~/auth.json ~/.config/containers/auth.json",
+            f"sudo cp ~/domain.crt /etc/containers/certs.d/{cfg["core"]["registry"]}:{REGISTRY_PORT}/domain.crt",
+            "rm ~/auth.json ~/domain.crt"
+        ])
+        exit(0)
 
     # generate butane file
     but = {

@@ -403,7 +403,7 @@ def update():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--provision", action="store_true", help="Keeps registry up for provisioning")
+    parser.add_argument("--provision", action="store_true", help="keeps registry up for provisioning")
     args = parser.parse_args()
     cfg = yaml.safe_load(open("bootc/config.yaml"))
     Path("bootc/build/tmp").mkdir(parents=True, exist_ok=True)
