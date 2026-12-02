@@ -1,8 +1,6 @@
 # matthewtran.com
 
 TODO tv user
-- secure against other users
-    - can non-root user race to get pts/0?
 - preinstall flatpak
 
 TODO update backup.py => probs shutdown services during

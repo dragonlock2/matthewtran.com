@@ -209,11 +209,12 @@ def generate_bootc_users(cf):
 
     # user-specific modifications
     cf.append("RUN " + " && ".join([
-        f"usermod -aG wheel,{",".join(UIDS.keys() - {"tv"})} core", # core gets sudo and folder access
+        f"usermod -aG wheel,{",".join(UIDS.keys())} core", # core gets sudo and folder access
         "echo \"%wheel ALL=(ALL) NOPASSWD: ALL\" > /etc/sudoers.d/core-sudo-group",
         f"echo tv:{cfg["core"]["tv_passwd"]} | chpasswd", # tv gets password
-        "echo \"-:tv:ALL EXCEPT pts/0\" >> /etc/security/access.conf",
-        "authselect enable-feature with-pamaccess",
+        "echo \"DenyUsers tv\" >> /etc/ssh/sshd_config.d/99-deny-tv.conf",
+        "sed -i \"1iauth required pam_wheel.so use_uid\" /etc/pam.d/su",
+        "authselect enable-feature with-faillock",
         "rm /var/lib/authselect/checksum",
     ]))
 
@@ -228,7 +229,7 @@ def generate_bootc_users(cf):
     Path("bootc/build/tmp/linger.conf").write_text("\n".join([
         # NOTE no issues when file stays if user removed
         f"f+ /var/lib/systemd/linger/{user} 0644 root root - -"
-        for user in UIDS
+        for user in UIDS if user != "tv"
     ]))
 
     # image update support
