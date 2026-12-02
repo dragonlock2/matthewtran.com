@@ -389,6 +389,7 @@ def generate_apps():
         ]]))
 
 def update():
+    run = lambda cmds, user="core": subprocess.run(["ssh", f"{user}@{cfg["core"]["hostname"]}.local", ";".join(cmds)], check=True)
     ping = lambda: subprocess.run(["ping", "-c", "1", f"{cfg["core"]["hostname"]}.local"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     stamp = lambda: subprocess.run(["ssh", f"core@{cfg["core"]["hostname"]}.local", f"test -f /var/lib/{IMAGE_PREFIX}-update.stamp"],
@@ -401,15 +402,30 @@ def update():
         while not stamp():
             time.sleep(1.0)
     else:
-        # TODO impl
-        # default/--fast => update bootc+apps => remove stamp, call bootc upgrade --apply
-        # --apps => update apps => remove stamp, systemd restart
-        # check for stamp for done
-        raise NotImplementedError
+        if args.apps:
+            run([
+                f"sudo rm /var/lib/{IMAGE_PREFIX}-update.stamp",
+                f"sudo systemctl restart --no-block {IMAGE_PREFIX}-update.service",
+            ])
+        else: # default/fast
+            run([
+                f"sudo rm /var/lib/{IMAGE_PREFIX}-update.stamp",
+                "sudo bootc upgrade",
+                "sudo reboot"
+            ])
+            time.sleep(3.0)
+            print("Waiting for server up...")
+            while not ping():
+                time.sleep(1.0)
+        print("Waiting for update done...")
+        while not stamp():
+            time.sleep(1.0)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--provision", action="store_true", help="keeps registry up for provisioning")
+    parser.add_argument("--fast", action="store_true", help="builds with cache, updates bootc and apps")
+    parser.add_argument("--apps", action="store_true", help="builds with cache, updates apps only")
     args = parser.parse_args()
     cfg = yaml.safe_load(open("bootc/config.yaml"))
     Path("bootc/build/tmp").mkdir(parents=True, exist_ok=True)
