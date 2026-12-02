@@ -1,6 +1,5 @@
 # matthewtran.com
 
-TODO update backup.py => probs shutdown services during
 TODO update bootstrap.py with --certs in case certs is deleted
 TODO update.py w/ or w/o build cache
 TODO add cpu usage monitor
