@@ -2,10 +2,10 @@
 __pycache__
 *.bak
 *.zip
+build
 
 # bootc
 bootc/Containerfile
-bootc/build
 bootc/certs
 bootc/*.yaml
 

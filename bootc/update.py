@@ -27,7 +27,7 @@ UIDS = { # defines users
     "tv"     : 1005,
 }
 
-IMAGES = { # defines services
+IMAGES = { # defines services (along with PORTS/CAPS below)
     "web": [
         "website",
         "forgejo",
@@ -63,6 +63,25 @@ PORTS = {
     "nas": [
         "445:445", # samba
     ],
+}
+
+CAPS = {
+    # CAP_CHOWN, CAP_DAC_OVERRIDE, CAP_FOWNER, CAP_FSETID, CAP_KILL, CAP_NET_BIND_SERVICE
+    # CAP_SETFCAP, CAP_SETGID, CAP_SETPCAP, CAP_SETUID, CAP_SYS_CHROOT
+    "web": {
+        "website": ["CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID"],
+        "forgejo": ["CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER", "CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID"],
+    },
+    "crypto": {
+        "monerod": [],
+        "p2pool": [],
+    },
+    "game": {
+        "minecraft": [],
+    },
+    "nas": {
+        "samba": ["CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID"],
+    },
 }
 
 class Registry:
@@ -284,6 +303,9 @@ def generate_bootc_quadlets(cf):
                 f"Image={img}:latest",
                 "Pull=never",
                 f"Pod={user}.pod",
+                "DropCapability=all",
+                *[f"AddCapability={c}" for c in CAPS[user][img]],
+                "NoNewPrivileges=true",
                 *vols,
                 "[Install]",
                 "WantedBy=default.target",
@@ -408,6 +430,7 @@ def update():
                 f"sudo systemctl restart --no-block {IMAGE_PREFIX}-update.service",
             ])
         else: # default/fast
+            print("Doing upgrade...")
             run([
                 f"sudo rm /var/lib/{IMAGE_PREFIX}-update.stamp",
                 "sudo bootc upgrade",

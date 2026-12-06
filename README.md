@@ -1,11 +1,14 @@
 # matthewtran.com
 
-TODO add cpu usage monitor
-TODO limit compromise access
-    limit permissions => drop caps in container
-    limit storage, ram, cpu, network usage => per user if possible
-        limit process ids, inodes
-    limit network branching => hard to do
+TODO limit compromise
+- /usr/lib/systemd/system/user-.slice.d/10-limits.conf
+    - TasksMax (pids)
+    - CPUQuota (cpu)
+    - MemoryHigh/MemoryMax (ram)
+    - io limits? (storage)
+- switch to XFS for all
+    - quotas for service users => home and data_dir
+TODO watchdog
 TODO subscribe to all security email lists...
 
 TODO test all services
