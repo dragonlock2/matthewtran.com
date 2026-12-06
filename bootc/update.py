@@ -27,60 +27,38 @@ UIDS = { # defines users
     "tv"     : 1005,
 }
 
-IMAGES = { # defines services (along with PORTS/CAPS below)
-    "web": [
-        "website",
-        "forgejo",
-    ],
-    "crypto": [
-        "monerod",
-        "p2pool",
-    ],
-    "game": [
-        "minecraft",
-    ],
-    "nas": [
-        "samba",
-    ],
-}
-
-PORTS = {
-    "web": [
-        "80:80", # website
-        "443:443",
-        "2222:22", # forgejo
-    ],
-    "crypto": [
-        "18080:18080", # monerod
-        "18081:18081",
-        "3333:3333", # p2pool
-        "37888:37888",
-        "37889:37889",
-    ],
-    "game": [
-        "25565:25565", # minecraft
-    ],
-    "nas": [
-        "445:445", # samba
-    ],
-}
-
-CAPS = {
-    # CAP_CHOWN, CAP_DAC_OVERRIDE, CAP_FOWNER, CAP_FSETID, CAP_KILL, CAP_NET_BIND_SERVICE
-    # CAP_SETFCAP, CAP_SETGID, CAP_SETPCAP, CAP_SETUID, CAP_SYS_CHROOT
+IMAGES = { # defines services per user
     "web": {
-        "website": ["CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID"],
-        "forgejo": ["CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER", "CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID"],
+        "website": {
+            "ports": ["80:80", "443:443"],
+            "caps": ["CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID"],
+        },
+        "forgejo": {
+            "ports": ["2222:22"],
+            "caps": ["CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER", "CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID"],
+        },
     },
     "crypto": {
-        "monerod": [],
-        "p2pool": [],
+        "monerod": {
+            "ports": ["18080:18080", "18081:18081"],
+            "caps": [],
+        },
+        "p2pool": {
+            "ports": ["3333:3333", "37888:37888", "37889:37889"],
+            "caps": [],
+        },
     },
     "game": {
-        "minecraft": [],
+        "minecraft": {
+            "ports": ["25565:25565"],
+            "caps": [],
+        },
     },
     "nas": {
-        "samba": ["CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID"],
+        "samba": {
+            "ports": ["445:445"],
+            "caps": ["CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID"],
+        },
     },
 }
 
@@ -285,7 +263,7 @@ def generate_bootc_quadlets(cf):
         Path(f"bootc/build/quad/{UIDS[user]}").mkdir(parents=True, exist_ok=True)
         Path(f"bootc/build/quad/{UIDS[user]}/{user}.pod").write_text("\n".join([
             "[Pod]",
-            *[f"PublishPort={p}" for p in PORTS[user]],
+            *[f"PublishPort={p}" for p in sum((IMAGES[user][img]["ports"] for img in IMAGES[user]), [])],
         ]))
 
     # create containers
@@ -304,7 +282,7 @@ def generate_bootc_quadlets(cf):
                 "Pull=never",
                 f"Pod={user}.pod",
                 "DropCapability=all",
-                *[f"AddCapability={c}" for c in CAPS[user][img]],
+                *[f"AddCapability={c}" for c in IMAGES[user][img]["caps"]],
                 "NoNewPrivileges=true",
                 *vols,
                 "[Install]",
