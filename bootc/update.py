@@ -62,6 +62,14 @@ IMAGES = { # defines services per user
     },
 }
 
+LIMITS = {
+    # systemd-cgtop user.slice
+    "web":    ("400%",  "4G",  "16G"), # CPU, RAM, storage
+    "crypto": ("400%",  "8G", "256G"),
+    "game":   ("200%", "18G",  "16G"),
+    "nas":    ("200%",  "4G",   "1G"),
+}
+
 class Registry:
     @staticmethod
     def generate_keys(cfg):
@@ -191,7 +199,7 @@ def generate_bootc_users(cf):
     cf.append("RUN " + " && ".join([
         f"usermod -aG wheel,{",".join(UIDS.keys())} core", # core gets sudo and folder access
         "echo \"%wheel ALL=(ALL) NOPASSWD: ALL\" > /etc/sudoers.d/core-sudo-group",
-        f"echo tv:{cfg["core"]["tv_passwd"]} | chpasswd", # tv gets password
+        f"echo tv:{cfg["core"]["tv_passwd"]} | chpasswd", # tv gets (weak) password
         "echo \"DenyUsers tv\" >> /etc/ssh/sshd_config.d/99-deny-tv.conf",
         "sed -i \"1iauth required pam_wheel.so use_uid\" /etc/pam.d/su",
         "authselect enable-feature with-faillock",
@@ -289,6 +297,18 @@ def generate_bootc_quadlets(cf):
                 "WantedBy=default.target",
             ]))
     cf.append("COPY build/quad/ /etc/containers/systemd/users/") # /usr/share applies to all users...
+
+    # set limits
+    for user in IMAGES:
+        Path(f"bootc/build/serv/user-{UIDS[user]}.slice.d").mkdir(parents=True, exist_ok=True)
+        Path(f"bootc/build/serv/user-{UIDS[user]}.slice.d/50-limits.conf").write_text("\n".join([
+            "[Slice]",
+            "TasksMax=256", # cat /sys/fs/cgroup/user.slice/user-<id>.slice/pids.peak
+            f"CPUQuota={LIMITS[user][0]}",
+            f"MemoryHigh={LIMITS[user][1]}",
+            f"MemoryMax={LIMITS[user][1]}",
+        ]))
+    # TODO xfs quotas
 
 def generate_bootc_misc(cf):
     # time machine

@@ -1,10 +1,6 @@
 # matthewtran.com
 
 TODO limit compromise
-- /usr/lib/systemd/system/user-.slice.d/10-limits.conf
-    - TasksMax (pids)
-    - CPUQuota (cpu)
-    - MemoryHigh/MemoryMax (ram)
 - xfs quotas
     - /var/home/<user> quotas
     - <data_dir>/<user> quotas
