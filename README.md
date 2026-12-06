@@ -5,9 +5,9 @@ TODO limit compromise
     - TasksMax (pids)
     - CPUQuota (cpu)
     - MemoryHigh/MemoryMax (ram)
-    - io limits? (storage)
-- switch to XFS for all
-    - quotas for service users => home and data_dir
+- xfs quotas
+    - /var/home/<user> quotas
+    - <data_dir>/<user> quotas
 TODO watchdog
 TODO subscribe to all security email lists...
 

@@ -71,12 +71,14 @@ def add_root_drive():
                 "format": "xfs",
                 "wipe_filesystem": True,
                 "label": "root",
+                # mounts w/ pquota https://github.com/coreos/coreos-assembler/pull/303
             },
             {
                 "device": "/dev/mapper/stash",
-                "format": "ext4",
+                "format": "xfs",
                 "path": "/var/mnt/stash",
                 "wipe_filesystem": cfg["core"]["stash"]["wipe"],
+                "mount_options": ["pquota"],
                 "with_mount_unit": True,
             },
         ],
@@ -112,9 +114,10 @@ def add_more_drive():
         })
         but["storage"]["filesystems"].append({
             "device": f"/dev/mapper/{d["name"]}",
-            "format": "ext4",
+            "format": "xfs",
             "path": f"/var/mnt/{d["name"]}",
             "wipe_filesystem": d["wipe"],
+            "mount_options": ["pquota"],
             "with_mount_unit": True,
         })
 
