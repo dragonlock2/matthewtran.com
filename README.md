@@ -1,9 +1,5 @@
 # matthewtran.com
 
-TODO limit compromise
-- xfs quotas
-    - /var/home/<user> quotas
-    - <data_dir>/<user> quotas
 TODO watchdog
 TODO subscribe to all security email lists...
 

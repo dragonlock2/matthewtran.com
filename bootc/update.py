@@ -25,6 +25,7 @@ UIDS = { # defines users
     "game"   : 1003,
     "nas"    : 1004,
     "tv"     : 1005,
+    # NOTE do not change/reuse IDs w/o full wipe
 }
 
 IMAGES = { # defines services per user
@@ -243,8 +244,8 @@ def generate_bootc_users(cf):
     Path(f"bootc/build/serv/{IMAGE_PREFIX}-update.service").write_text("\n".join([
         "[Unit]",
         f"Description=Update {IMAGE_PREFIX}-* images",
-        "Wants=network-online.target",
-        "After=network-online.target",
+        f"Wants=network-online.target {" ".join(f"user@{UIDS[user]}.service" for user in IMAGES)}",
+        f"After=network-online.target {" ".join(f"user@{UIDS[user]}.service" for user in IMAGES)}",
         f"ConditionPathExists=!/var/lib/{IMAGE_PREFIX}-update.stamp",
         "[Service]",
         "Type=oneshot",
@@ -308,7 +309,36 @@ def generate_bootc_quadlets(cf):
             f"MemoryHigh={LIMITS[user][1]}",
             f"MemoryMax={LIMITS[user][1]}",
         ]))
-    # TODO xfs quotas
+    Path("bootc/build/etc").mkdir(parents=True, exist_ok=True)
+    Path("bootc/build/etc/projects").write_text("\n".join([
+        f"{UIDS[user]}:/var/home/{user}\n{10000 + UIDS[user]}:{cfg["core"]["data_dir"]}/{user}"
+        for user in IMAGES
+    ]))
+    Path("bootc/build/etc/projid").write_text("\n".join([
+        f"{user}_home:{UIDS[user]}\n{user}_data:{10000 + UIDS[user]}"
+        for user in IMAGES
+    ]))
+    Path("bootc/build/serv/xfs-update.service").write_text("\n".join([
+        "[Unit]",
+        "Description=Update XFS quotas",
+        "Requires=systemd-tmpfiles-setup.service",
+        "After=systemd-tmpfiles-setup.service",
+        "Before=systemd-user-sessions.service",
+        "[Service]",
+        "Type=oneshot",
+        "RemainAfterExit=yes",
+        *[l for user in IMAGES for l in [
+            f"ExecStart=/bin/sh -c \"if [ $(xfs_io -r -c lsproj /var/home/{user} | awk '{{print $3}}') != '{UIDS[user]}' ]; " +
+                f"then xfs_quota -x -c 'project -s {user}_home'; fi\"",
+            f"ExecStart=/bin/sh -c \"if [ $(xfs_io -r -c lsproj {cfg["core"]["data_dir"]}/{user} | awk '{{print $3}}') != '{10000 + UIDS[user]}' ]; " +
+                f"then xfs_quota -x -c 'project -s {user}_data'; fi\"",
+            f"ExecStart=xfs_quota -x -c 'limit -p bhard=8G {user}_home' /var",
+            f"ExecStart=/bin/sh -c \"xfs_quota -x -c 'limit -p bhard={LIMITS[user][2]} {user}_data' $(findmnt -T {cfg["core"]["data_dir"]} -no TARGET)\"",
+        ]],
+        "[Install]",
+        "WantedBy=multi-user.target",
+    ]))
+    cf.append("COPY build/etc/ /etc/")
 
 def generate_bootc_misc(cf):
     # time machine
@@ -366,7 +396,7 @@ def generate_bootc():
     generate_bootc_misc(cf)
     cf.append(f"COPY build/tmp/ /usr/lib/tmpfiles.d/")
     cf.append(f"COPY build/serv/ /usr/lib/systemd/system/")
-    cf.append(f"RUN systemctl enable {IMAGE_PREFIX}-update.service tv-update.timer")
+    cf.append(f"RUN systemctl enable {IMAGE_PREFIX}-update.service xfs-update.service tv-update.timer")
     cf.append("RUN bootc container lint --fatal-warnings")
     Path("bootc/Containerfile").write_text("\n".join(cf))
 
