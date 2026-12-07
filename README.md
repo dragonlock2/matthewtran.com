@@ -1,11 +1,8 @@
 # matthewtran.com
 
-TODO watchdog
-TODO subscribe to all security email lists...
-
-TODO test all services
-TODO test fresh install and reinstall and reboots
-TODO reload minecraft backup
+- TODO test all services
+- TODO test fresh install and reinstall and reboots
+- TODO reload minecraft backup
 
 
 
@@ -52,4 +49,5 @@ Services deployed on [matthewtran.com](https://matthewtran.com).
 ## todo
 
 - Update `bootstrap.py` to support ISO generation.
+- Watchdog to alert on resource overusage.
 - Add Nvidia drivers and container support to run an LLM service.
