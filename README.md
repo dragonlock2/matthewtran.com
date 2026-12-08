@@ -1,10 +1,5 @@
 # matthewtran.com
 
-- TODO test all parts of install
-- TODO reload minecraft backup
-
-
-
 Services deployed on [matthewtran.com](https://matthewtran.com).
 
 - website

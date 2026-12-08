@@ -66,9 +66,9 @@ IMAGES = { # defines services per user
 LIMITS = {
     # systemd-cgtop user.slice
     "web":    ("400%",  "4G",  "16G"), # CPU, RAM, storage
-    "crypto": ("400%",  "8G", "256G"),
+    "crypto": ("400%", "16G", "256G"),
     "game":   ("200%", "18G",  "16G"),
-    "nas":    ("200%",  "4G",   "1G"),
+    "nas":    ("200%",  "8G",   "1G"),
 }
 
 class Registry:
