@@ -36,7 +36,7 @@ IMAGES = { # defines services per user
         },
         "forgejo": {
             "ports": ["2222:22"],
-            "caps": ["CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER", "CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID"],
+            "caps": ["CAP_CHOWN", "CAP_DAC_OVERRIDE", "CAP_FOWNER", "CAP_NET_BIND_SERVICE", "CAP_SETGID", "CAP_SETUID", "CAP_SYS_CHROOT"],
         },
     },
     "crypto": {

@@ -1,5 +1,6 @@
 FROM --platform=linux/amd64 codeberg.org/forgejo/forgejo:17
 
+# comment ROOT_URL when running locally
 ENV FORGEJO__admin__DISABLE_REGULAR_ORG_CREATION=true
 ENV FORGEJO__oauth2__ENABLED=false
 ENV FORGEJO__openid__ENABLE_OPENID_SIGNIN=false
@@ -8,6 +9,7 @@ ENV FORGEJO__security__INSTALL_LOCK=true
 ENV FORGEJO__server__DOMAIN=git.matthewtran.com
 ENV FORGEJO__server__LFS_START_SERVER=true
 ENV FORGEJO__server__OFFLINE_MODE=true
+ENV FORGEJO__server__ROOT_URL=https://git.matthewtran.com
 ENV FORGEJO__server__SSH_DOMAIN=matthewtran.com
 ENV FORGEJO__server__SSH_PORT=2222
 ENV FORGEJO__service__DEFAULT_ALLOW_CREATE_ORGANIZATION=false

@@ -1,7 +1,6 @@
 # matthewtran.com
 
-- TODO test all services
-- TODO test fresh install and reinstall and reboots
+- TODO test all parts of install
 - TODO reload minecraft backup
 
 
@@ -23,7 +22,7 @@ Services deployed on [matthewtran.com](https://matthewtran.com).
     - After enough installs the TPM may need to be cleared.
 2. Run `bootc/update.py --provision`. Reboot the server and wait.
 3. Run `bootc/router.py --provision <interface>` to configure the OpenWrt router. Then reboot the router and server.
-    - For a reinstall, just run `bootc/router.py`. Then reboot the server.
+    - If the router has been configured before, just run `bootc/router.py`. Then reboot the server.
     - Run `bootc/peer.py` for each WireGuard client.
 4. Add the following DNS entries at the registrar.
     | hosts                   | type   | data                     |
