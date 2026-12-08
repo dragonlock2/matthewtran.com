@@ -113,8 +113,7 @@ if __name__ == "__main__":
     pub, priv = key()
     run([
         # install packages
-        "opkg update",
-        "opkg install luci-proto-wireguard",
+        "apk -U add luci-proto-wireguard",
 
         # create interface
         "uci set network.wg0=interface",
