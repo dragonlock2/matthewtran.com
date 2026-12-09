@@ -65,9 +65,9 @@ IMAGES = { # defines services per user
 
 LIMITS = {
     # systemd-cgtop user.slice
-    "web":    ("400%",  "4G",  "16G"), # CPU, RAM, storage
-    "crypto": ("400%", "16G", "256G"),
-    "game":   ("200%", "18G",  "16G"),
+    "web":    ("400%",  "4G",  "16G"), # CPU (%), RAM (G), storage (G)
+    "crypto": ("400%",  "8G", "256G"),
+    "game":   ("200%", "16G",  "16G"),
     "nas":    ("200%",  "8G",   "1G"),
 }
 
@@ -307,7 +307,7 @@ def generate_bootc_quadlets(cf):
             "TasksMax=256", # cat /sys/fs/cgroup/user.slice/user-<id>.slice/pids.peak
             f"CPUQuota={LIMITS[user][0]}",
             f"MemoryHigh={LIMITS[user][1]}",
-            f"MemoryMax={LIMITS[user][1]}",
+            f"MemoryMax={float(LIMITS[user][1][:-1]) * 1.25}G", # trigger OOM at 25% over
         ]))
     Path("bootc/build/etc").mkdir(parents=True, exist_ok=True)
     Path("bootc/build/etc/projects").write_text("\n".join([
