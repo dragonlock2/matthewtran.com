@@ -347,7 +347,7 @@ def generate_bootc_misc(cf):
             "<?xml version=\"1.0\" standalone='no'?>",
             "<!DOCTYPE service-group SYSTEM \"avahi-service.dtd\">",
             "<service-group>",
-            f"  <name replace-wildcards=\"yes\">%h - {mnt}</name>",
+            f"  <name>{cfg["core"]["hostname"]} - {mnt}</name>",
             "  <service>",
             "    <type>_smb._tcp</type>",
             "    <port>445</port>",
