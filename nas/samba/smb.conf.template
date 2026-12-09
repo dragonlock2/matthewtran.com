@@ -29,14 +29,16 @@ directory mask = 0770
 force user = root
 force group = root
 
-vfs objects = fruit streams_xattr
-fruit:metadata = stream
-fruit:model = Backup
-fruit:veto_appledouble = no
+# https://sarah-robin.com/blog/ultimate-guide-samba-time-machine-backups
+unix extensions = no
+vfs objects = acl_xattr catia fruit streams_xattr
 fruit:nfs_aces = no
-fruit:wipe_intentionally_left_blank_rfork = yes
-fruit:delete_empty_adfiles = yes
+fruit:aapl = yes
+fruit:model = MacSamba
 fruit:posix_rename = yes
+fruit:metadata = stream
+fruit:delete_empty_adfiles = yes
+fruit:veto_appledouble = no
 fruit:time machine = yes
 spotlight backend = elasticsearch
 
