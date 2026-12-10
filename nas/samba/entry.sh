@@ -1,6 +1,6 @@
 #!/bin/sh
 
-smbd -s smb.conf
+smbd
 trap 'echo "stopping smbd..."' SIGTERM SIGINT
 sleep infinity &
 wait $!
