@@ -9,8 +9,8 @@ WORKDIR /root
 RUN wget -O rcon-cli.tar.gz https://github.com/itzg/rcon-cli/releases/download/1.10.0/rcon-cli_1.10.0_linux_amd64.tar.gz
 RUN tar xvf rcon-cli.tar.gz && rm rcon-cli.tar.gz
 
-# from https://www.minecraft.net/en-us/download/server (currently 26.3)
-RUN wget https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar
+# from https://www.minecraft.net/en-us/download/server (currently 26.4)
+RUN wget https://piston-data.mojang.com/v1/objects/61082a6d523bb729ae1e775a0c3c74bdee576c27/server.jar
 
 COPY entry.sh ./
 COPY eula.txt ./
